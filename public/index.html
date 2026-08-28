@@ -8,8 +8,9 @@
         .card { display: inline-block; background: #333; border: 2px solid #555; padding: 10px 15px; margin: 5px; border-radius: 8px; font-weight: bold; color: #ffeb3b; cursor: pointer;}
         .card:hover { background: #555; }
         .player-box { background: #1e1e1e; border: 1px solid #444; padding: 10px; margin: 10px auto; width: 60%; border-radius: 6px; text-align: left; transition: all 0.3s; }
+        
         #game-screen { display: none; }
-        input, button { padding: 10px; font-size: 16px; border-radius: 5px; border: 1px solid #555; background: #222; color: #fff; }
+        input, button, select { padding: 10px; font-size: 16px; border-radius: 5px; border: 1px solid #555; background: #222; color: #fff; }
         button { background: #4CAF50; cursor: pointer; border: none; font-weight: bold; margin: 5px; transition: 0.2s; }
         button:hover { filter: brightness(1.1); }
         button:disabled { background: #555 !important; color: #aaa !important; cursor: not-allowed; }
@@ -17,14 +18,23 @@
         .reaction-panel { border-color: #e91e63 !important; background-color: #3e1220 !important; text-align: center; }
         .waiting-panel { border-color: #ff9800 !important; background-color: #3e2700 !important; text-align: center; }
         .announcement-box { border: 2px dashed #f44336; background: #2b0000; padding: 15px; margin-bottom: 15px; text-align: center; font-size: 18px; color: #fff;}
-        
-        /* Cập nhật CSS: Xếp các nút hành động thành một hàng dọc */
         .action-btn { display: block; width: 80%; max-width: 300px; margin: 8px auto; padding: 12px; }
         
-        /* CSS CHO NÚT CHỌN MỤC TIÊU */
         .target-btn { display: inline-block; padding: 8px 12px; margin: 5px; border: 1px solid #555; border-radius: 5px; background: #333; cursor: pointer; color: #fff; font-weight: bold; }
         .target-btn.selected { background: #2196F3; border-color: #fff; box-shadow: 0 0 8px #2196F3; }
         .target-btn:hover { background: #444; }
+
+        /* HIỆU ỨNG TỎA SÁNG NGƯỜI CHIẾN THẮNG */
+        .glow-winner {
+            box-shadow: 0 0 20px 5px #ffeb3b;
+            border-color: #ffeb3b !important;
+            background-color: #333300 !important;
+            animation: glow 1s infinite alternate;
+        }
+        @keyframes glow {
+            from { box-shadow: 0 0 10px #ffeb3b; }
+            to { box-shadow: 0 0 35px #ffc107, 0 0 15px #ff9800; }
+        }
     </style>
 </head>
 <body>
@@ -34,6 +44,12 @@
     <div id="login-screen">
         <h3>Nhập tên của bạn để vào bàn chơi:</h3>
         <input type="text" id="player-name" placeholder="Tên của bạn..." />
+        
+        <div style="margin: 15px 0;">
+            <label style="cursor: pointer;"><input type="radio" name="play-mode" value="player" checked> 🎮 Người chơi</label>
+            <label style="margin-left: 20px; cursor: pointer;"><input type="radio" name="play-mode" value="spectator"> 👁️ Quan sát</label>
+        </div>
+        
         <button onclick="joinGame()">Vào Game</button>
     </div>
 
@@ -45,16 +61,19 @@
 
         <h2>Thông tin của bạn</h2>
         <div id="my-info" class="player-box">
-            <p><strong>Tên:</strong> <span id="my-name"></span></p>
-            <p><strong>Số xu:</strong> <span id="my-coins"></span>$</p>
-            <p><strong>Lá bài trên tay:</strong> <span id="my-cards"></span></p>
+            <!-- Sẽ được fill bằng JS (Xử lý khác nhau giữa Khán giả và Người chơi) -->
         </div>
 
         <div id="announcement-panel" class="announcement-box" style="display: none;"></div>
+        
+        <!-- BẢNG KẾT THÚC GAME -->
+        <div id="end-game-panel" class="player-box glow-winner" style="display: none; text-align: center;"></div>
+
+        <!-- BẢNG HÀNH ĐỘNG/PHẢN ỨNG -->
         <div id="action-panel" class="player-box" style="display: none; border-color: #4CAF50; background-color: #1a331a; text-align: center;"></div>
         <div id="reaction-panel" class="player-box reaction-panel" style="display: none;"></div>
 
-        <h2>Danh sách người chơi trong phòng (<span id="player-count">0</span>/20)</h2>
+        <h2>Danh sách trong phòng (<span id="player-count">0</span> Người chơi)</h2>
         <div id="players-list"></div>
     </div>
 
@@ -64,21 +83,16 @@
         let myId = '';
         let selectedTargetId = null;
 
-        // Từ điển Việt hóa tên hành động để hiển thị
         const actionNamesVN = {
-            'income': 'Lấy 1 xu',
-            'foreign_aid': 'Viện trợ',
-            'coup': 'Đảo chính',
-            'tax': 'Thu thuế',
-            'assassinate': 'Ám sát',
-            'steal': 'Cướp tiền',
-            'exchange': 'Đổi bài'
+            'income': 'Lấy 1 xu', 'foreign_aid': 'Viện trợ', 'coup': 'Đảo chính',
+            'tax': 'Thu thuế', 'assassinate': 'Ám sát', 'steal': 'Cướp tiền', 'exchange': 'Đổi bài'
         };
 
         function joinGame() {
             const name = document.getElementById('player-name').value.trim();
+            const mode = document.querySelector('input[name="play-mode"]:checked').value;
             if (!name) return alert('Vui lòng nhập tên của bạn!');
-            socket.emit('join_game', name);
+            socket.emit('join_game', name, mode);
             document.getElementById('login-screen').style.display = 'none';
             document.getElementById('game-screen').style.display = 'block';
         }
@@ -100,15 +114,11 @@
             socket.emit('play_action', actionType, selectedTargetId); 
         }
         
-        function reactAction(reactionType, blockRoleClaim = null) { 
-            socket.emit('react_action', reactionType, blockRoleClaim); 
-        }
-        function blockReactAction(reactionType) { 
-            socket.emit('block_react_action', reactionType); 
-        }
-        function discardCard(index) {
-            socket.emit('discard_card', index);
-        }
+        function reactAction(reactionType, blockRoleClaim = null) { socket.emit('react_action', reactionType, blockRoleClaim); }
+        function blockReactAction(reactionType) { socket.emit('block_react_action', reactionType); }
+        function discardCard(index) { socket.emit('discard_card', index); }
+        function playAgain() { socket.emit('play_again'); }
+        function leaveGame() { window.location.reload(); }
 
         socket.on('connect', () => { myId = socket.id; });
         socket.on('error_message', (msg) => { alert(msg); location.reload(); });
@@ -117,19 +127,32 @@
             const playersListDiv = document.getElementById('players-list');
             playersListDiv.innerHTML = '';
             
-            let count = Object.keys(gameState.players).length;
-            let aliveCount = Object.values(gameState.players).filter(p => p.isAlive).length;
-            document.getElementById('player-count').innerText = count;
+            let playerCount = Object.values(gameState.players).filter(p => !p.isSpectator).length;
+            let aliveCount = Object.values(gameState.players).filter(p => p.isAlive && !p.isSpectator).length;
+            document.getElementById('player-count').innerText = playerCount;
 
             const hostControls = document.getElementById('host-controls');
             const actionPanel = document.getElementById('action-panel');
             const reactionPanel = document.getElementById('reaction-panel');
+            const endGamePanel = document.getElementById('end-game-panel');
             const announcePanel = document.getElementById('announcement-panel');
             const gameStatus = document.getElementById('game-status');
             
             const myPlayer = gameState.players[myId];
+            if (!myPlayer) return;
 
-            if (gameState.isStarted) {
+            // XỬ LÝ KHUNG "THÔNG TIN CỦA BẠN"
+            if (myPlayer.isSpectator) {
+                document.getElementById('my-info').innerHTML = `<p style="font-size:18px;"><strong>Tên:</strong> ${myPlayer.name} <span style="color:#2196F3">(👁️ Đang Quan sát)</span></p>`;
+            } else {
+                document.getElementById('my-info').innerHTML = `
+                    <p><strong>Tên:</strong> ${myPlayer.name}</p>
+                    <p><strong>Số xu:</strong> ${myPlayer.coins}$</p>
+                    <p><strong>Lá bài trên tay:</strong> ${myPlayer.cards.map(c => `<span class="card">${c}</span>`).join(' ')}</p>
+                `;
+            }
+
+            if (gameState.isStarted || gameState.phase === 'END_GAME') {
                 hostControls.style.display = 'none';
                 gameStatus.innerText = 'Trạng thái: Game đang diễn ra!';
                 gameStatus.style.color = '#4CAF50';
@@ -149,8 +172,25 @@
                 
                 actionPanel.style.display = 'none';
                 reactionPanel.style.display = 'none';
+                endGamePanel.style.display = 'none';
 
-                if (gameState.phase === 'LOSE_CARD') {
+                // ================= PHASE KẾT THÚC TRÒ CHƠI =================
+                if (gameState.phase === 'END_GAME') {
+                    endGamePanel.style.display = 'block';
+                    let endHtml = `<h2 style="color: #ffeb3b; font-size: 28px;">🏆 NGƯỜI CHIẾN THẮNG: ${gameState.winner} 🏆</h2>`;
+                    
+                    if (myPlayer.wantsToPlayAgain) {
+                        endHtml += `<p style="color: #4CAF50; font-size: 18px;">⏳ Đang chờ những người khác bấm Chơi lại...</p>`;
+                    } else {
+                        endHtml += `
+                            <button class="action-btn" style="background-color: #2196F3;" onclick="playAgain()">🔄 Chơi lại</button>
+                            <button class="action-btn" style="background-color: #f44336;" onclick="leaveGame()">❌ Rời đi</button>
+                        `;
+                    }
+                    endGamePanel.innerHTML = endHtml;
+                }
+                // ================= PHASE CHỌN BÀI ĐỂ BỎ =================
+                else if (gameState.phase === 'LOSE_CARD') {
                     if (myId === gameState.loserId) {
                         actionPanel.style.display = 'block';
                         actionPanel.className = 'player-box waiting-panel';
@@ -166,15 +206,16 @@
                         reactionPanel.innerHTML = `<h3 style="color: #ff9800;">Đang chờ ${gameState.players[gameState.loserId].name} chọn bài để vứt...</h3>`;
                     }
                 }
+                // ================= PHASE ACTION =================
                 else if (gameState.phase === 'ACTION') {
-                    if (myId === currentTurnId && myPlayer.isAlive) {
+                    if (myId === currentTurnId && myPlayer.isAlive && !myPlayer.isSpectator) {
                         actionPanel.className = 'player-box'; 
                         actionPanel.style.display = 'block';
                         
                         let targetHtml = '';
                         let hasTargets = false;
                         for(let id in gameState.players) {
-                            if (id !== myId && gameState.players[id].isAlive) {
+                            if (id !== myId && !gameState.players[id].isSpectator && gameState.players[id].isAlive) {
                                 hasTargets = true;
                                 let selClass = (id === selectedTargetId) ? 'selected' : '';
                                 targetHtml += `<span class="target-btn ${selClass}" data-id="${id}" onclick="selectTarget('${id}')">${gameState.players[id].name}</span>`;
@@ -189,7 +230,6 @@
                             <div style="margin-bottom: 10px; font-size: 15px; color: #ffeb3b;">👉 BƯỚC 2: Bấm chọn Hành động</div>
                         ` : '';
 
-                        // Áp dụng class .action-btn để các nút xếp thành hàng dọc
                         let html = `<h3 style="color: #4CAF50; margin-top: 0;">🎯 Đang đến lượt của bạn!</h3> ${targetSection}`;
                         html += `<button class="action-btn" onclick="playAction('income')">Lấy 1 xu</button>`;
                         html += `<button class="action-btn" onclick="playAction('foreign_aid')">Lấy 2 xu (Viện trợ)</button>`;
@@ -211,17 +251,16 @@
                         actionPanel.innerHTML = html;
                     }
                 } 
+                // ================= PHASE REACTION =================
                 else if (gameState.phase === 'REACTION') {
                     let pending = gameState.pendingAction;
-                    
                     if (myId === pending.actorId) {
                         actionPanel.style.display = 'block';
                         actionPanel.className = 'player-box waiting-panel';
                         actionPanel.innerHTML = `<h3 style="color: #ffeb3b;">⏳ Đang chờ phản hồi... (${pending.passedPlayers.length} / ${aliveCount - 1} người đã Tin tưởng)</h3>`;
                     } 
-                    else if (myPlayer && myPlayer.isAlive) {
+                    else if (myPlayer && myPlayer.isAlive && !myPlayer.isSpectator) {
                         reactionPanel.style.display = 'block';
-                        // Dùng từ điển dịch tên hành động
                         let actionNameVN = actionNamesVN[pending.type] ? actionNamesVN[pending.type].toUpperCase() : pending.type.toUpperCase();
                         let actionDisplay = actionNameVN + (pending.targetId ? ` vào ${gameState.players[pending.targetId].name}` : '');
                         
@@ -243,13 +282,14 @@
                         reactionPanel.innerHTML = html;
                     }
                 }
+                // ================= PHASE BLOCK_REACTION =================
                 else if (gameState.phase === 'BLOCK_REACTION') {
                     let pending = gameState.pendingAction;
                     if (myId === pending.blockerId) {
                         actionPanel.style.display = 'block';
                         actionPanel.className = 'player-box waiting-panel';
                         actionPanel.innerHTML = `<h3 style="color: #ffeb3b;">⏳ Bạn đã chặn. Đang xem có ai Nghi ngờ bạn không...</h3>`;
-                    } else if (myPlayer && myPlayer.isAlive) {
+                    } else if (myPlayer && myPlayer.isAlive && !myPlayer.isSpectator) {
                         reactionPanel.style.display = 'block';
                         let html = `<h3 style="color: #ff9800; margin-top: 0;">⚠️ ${gameState.players[pending.blockerId].name} CHẶN bằng ${pending.blockClaimedCard}</h3>`;
                         
@@ -263,36 +303,55 @@
                     }
                 }
             } else {
-                actionPanel.style.display = 'none'; reactionPanel.style.display = 'none'; announcePanel.style.display = 'none';
+                actionPanel.style.display = 'none'; reactionPanel.style.display = 'none'; endGamePanel.style.display = 'none';
+                
+                if (gameState.announcement) {
+                    announcePanel.style.display = 'block';
+                    announcePanel.innerHTML = `<strong>${gameState.announcement}</strong>`;
+                } else {
+                    announcePanel.style.display = 'none';
+                }
+
                 gameStatus.innerText = 'Trạng thái: Đang ở sảnh chờ (Lobby)...';
                 if (myId === gameState.hostId) {
                     hostControls.style.display = 'block';
-                    document.getElementById('btn-start').disabled = count < 2;
+                    document.getElementById('btn-start').disabled = playerCount < 2;
+                } else {
+                    hostControls.style.display = 'none';
                 }
             }
 
+            // VẼ DANH SÁCH MỌI NGƯỜI
             for (let id in gameState.players) {
                 let p = gameState.players[id];
-                if (!p.isAlive) continue; 
-
-                if (id === myId) {
-                    document.getElementById('my-name').innerText = p.name;
-                    document.getElementById('my-coins').innerText = p.coins;
-                    document.getElementById('my-cards').innerHTML = p.cards.map(c => `<span class="card">${c}</span>`).join(' ');
-                }
-
                 let pDiv = document.createElement('div');
                 pDiv.className = 'player-box';
+                
+                // Hiệu ứng hào quang cho người thắng
+                if (gameState.phase === 'END_GAME' && p.name === gameState.winner) {
+                    pDiv.classList.add('glow-winner');
+                }
+
                 let hostBadge = (id === gameState.hostId) ? ' 👑 (Host)' : '';
                 let youBadge = (id === myId) ? ' (Bạn)' : '';
                 
-                let turnBadge = '';
-                if (gameState.isStarted && id === gameState.turnOrder[gameState.currentTurnIndex]) {
-                    turnBadge = ' <span style="color:#4CAF50; font-weight:bold;">🎯 (Đang đánh)</span>';
-                    pDiv.style.borderColor = '#4CAF50'; 
+                if (p.isSpectator) {
+                    pDiv.innerHTML = `<strong>${p.name}</strong>${hostBadge}${youBadge} <span style="color:#2196F3">👁️ (Quan sát viên)</span>`;
+                } else {
+                    let deadBadge = !p.isAlive ? ' 💀 <span style="color:#f44336">(Đã chết)</span>' : '';
+                    let turnBadge = (gameState.isStarted && gameState.phase !== 'END_GAME' && id === gameState.turnOrder[gameState.currentTurnIndex]) ? 
+                                    ' <span style="color:#4CAF50; font-weight:bold;">🎯 (Đang đánh)</span>' : '';
+                    
+                    if (turnBadge) pDiv.style.borderColor = '#4CAF50'; 
+                    if (!p.isAlive) pDiv.style.opacity = '0.5';
+
+                    // Tiết lộ bài nếu game kết thúc hoặc người đó đã chết
+                    let cardDisplay = (gameState.phase === 'END_GAME' || !p.isAlive) ? 
+                        `🃏 Lá bài: ${p.cards.join(', ') || 'Không còn'}` : 
+                        `🃏 Số lá bài: ${p.cards.length}`;
+
+                    pDiv.innerHTML = `<strong>${p.name}</strong><span style="color:#ffeb3b">${hostBadge}</span>${youBadge}${turnBadge}${deadBadge} <br> Số xu: ${p.coins}$ | ${cardDisplay}`;
                 }
-                
-                pDiv.innerHTML = `<strong>${p.name}</strong><span style="color:#ffeb3b">${hostBadge}</span>${youBadge}${turnBadge} <br> Số xu: ${p.coins}$ | 🃏 Số lá bài: ${p.cards.length}`;
                 playersListDiv.appendChild(pDiv);
             }
         });

@@ -18,6 +18,9 @@
         .waiting-panel { border-color: #ff9800 !important; background-color: #3e2700 !important; text-align: center; }
         .announcement-box { border: 2px dashed #f44336; background: #2b0000; padding: 15px; margin-bottom: 15px; text-align: center; font-size: 18px; color: #fff;}
         
+        /* Cập nhật CSS: Xếp các nút hành động thành một hàng dọc */
+        .action-btn { display: block; width: 80%; max-width: 300px; margin: 8px auto; padding: 12px; }
+        
         /* CSS CHO NÚT CHỌN MỤC TIÊU */
         .target-btn { display: inline-block; padding: 8px 12px; margin: 5px; border: 1px solid #555; border-radius: 5px; background: #333; cursor: pointer; color: #fff; font-weight: bold; }
         .target-btn.selected { background: #2196F3; border-color: #fff; box-shadow: 0 0 8px #2196F3; }
@@ -59,7 +62,18 @@
     <script>
         const socket = io();
         let myId = '';
-        let selectedTargetId = null; // Biến lưu mục tiêu đang được chọn
+        let selectedTargetId = null;
+
+        // Từ điển Việt hóa tên hành động để hiển thị
+        const actionNamesVN = {
+            'income': 'Lấy 1 xu',
+            'foreign_aid': 'Viện trợ',
+            'coup': 'Đảo chính',
+            'tax': 'Thu thuế',
+            'assassinate': 'Ám sát',
+            'steal': 'Cướp tiền',
+            'exchange': 'Đổi bài'
+        };
 
         function joinGame() {
             const name = document.getElementById('player-name').value.trim();
@@ -71,7 +85,6 @@
 
         function startGame() { socket.emit('start_game'); }
         
-        // HÀM CHỌN MỤC TIÊU TỪ NÚT
         function selectTarget(id) {
             selectedTargetId = id;
             document.querySelectorAll('.target-btn').forEach(btn => {
@@ -82,7 +95,7 @@
         
         function playAction(actionType) {
             if (['assassinate', 'steal', 'coup'].includes(actionType) && !selectedTargetId) {
-                return alert("Vui lòng BẤM CHỌN MỘT NGƯỜI ở danh sách phía trên trước khi thực hiện hành động này!");
+                return alert("Vui lòng BẤM CHỌN MỘT NGƯỜI ở Bước 1 trước khi thực hiện hành động này!");
             }
             socket.emit('play_action', actionType, selectedTargetId); 
         }
@@ -123,7 +136,6 @@
                 
                 const currentTurnId = gameState.turnOrder[gameState.currentTurnIndex];
                 
-                // Nếu vừa chuyển sang người mới, reset lại mục tiêu
                 if(gameState.phase === 'ACTION' && myId === currentTurnId && document.getElementById('target-list') === null) {
                     selectedTargetId = null;
                 }
@@ -159,7 +171,6 @@
                         actionPanel.className = 'player-box'; 
                         actionPanel.style.display = 'block';
                         
-                        // HIỂN THỊ DANH SÁCH MỤC TIÊU DẠNG NÚT BẤM
                         let targetHtml = '';
                         let hasTargets = false;
                         for(let id in gameState.players) {
@@ -171,17 +182,18 @@
                         }
                         
                         let targetSection = hasTargets ? `
-                            <div style="background: #112211; padding: 10px; border-radius: 5px; margin-bottom: 15px;">
-                                <div style="margin-bottom: 10px; font-size: 15px; color: #ffeb3b;">👉 BƯỚC 1: Bấm chọn 1 người chơi làm mục tiêu (Nếu hành động cần)</div>
+                            <div style="background: #112211; padding: 15px; border-radius: 5px; margin-bottom: 20px; border: 1px solid #4CAF50;">
+                                <div style="margin-bottom: 10px; font-size: 15px; color: #ffeb3b;">👉 BƯỚC 1: Bấm chọn 1 người làm mục tiêu (Nếu hành động yêu cầu)</div>
                                 <div id="target-list">${targetHtml}</div>
                             </div>
                             <div style="margin-bottom: 10px; font-size: 15px; color: #ffeb3b;">👉 BƯỚC 2: Bấm chọn Hành động</div>
                         ` : '';
 
+                        // Áp dụng class .action-btn để các nút xếp thành hàng dọc
                         let html = `<h3 style="color: #4CAF50; margin-top: 0;">🎯 Đang đến lượt của bạn!</h3> ${targetSection}`;
-                        html += `<button onclick="playAction('income')">Lấy 1 xu</button>`;
-                        html += `<button onclick="playAction('foreign_aid')">Lấy 2 xu (Viện trợ)</button>`;
-                        html += `<button ${myPlayer.coins < 7 ? 'disabled' : ''} onclick="playAction('coup')">Đảo chính (7 xu)</button><br><br>`;
+                        html += `<button class="action-btn" onclick="playAction('income')">Lấy 1 xu</button>`;
+                        html += `<button class="action-btn" onclick="playAction('foreign_aid')">Lấy 2 xu (Viện trợ)</button>`;
+                        html += `<button class="action-btn" ${myPlayer.coins < 7 ? 'disabled' : ''} onclick="playAction('coup')">Đảo chính (7 xu)</button>`;
                         
                         const roleActions = [
                             { id: 'tax', name: 'Thu thuế (Công tước: +3$)', role: 'Công tước' },
@@ -194,7 +206,7 @@
                             let isBluff = !myPlayer.cards.includes(action.role);
                             let btnStyle = isBluff ? "background-color: #f1c40f; color: #000;" : "";
                             let disabledStr = (action.cost && myPlayer.coins < action.cost) ? "disabled" : "";
-                            html += `<button style="${btnStyle}" ${disabledStr} onclick="playAction('${action.id}')">${action.name}</button>`;
+                            html += `<button class="action-btn" style="${btnStyle}" ${disabledStr} onclick="playAction('${action.id}')">${action.name}</button>`;
                         });
                         actionPanel.innerHTML = html;
                     }
@@ -209,7 +221,9 @@
                     } 
                     else if (myPlayer && myPlayer.isAlive) {
                         reactionPanel.style.display = 'block';
-                        let actionDisplay = pending.type.toUpperCase() + (pending.targetId ? ` vào ${gameState.players[pending.targetId].name}` : '');
+                        // Dùng từ điển dịch tên hành động
+                        let actionNameVN = actionNamesVN[pending.type] ? actionNamesVN[pending.type].toUpperCase() : pending.type.toUpperCase();
+                        let actionDisplay = actionNameVN + (pending.targetId ? ` vào ${gameState.players[pending.targetId].name}` : '');
                         
                         let html = `<h3 style="color: #ff9800; margin-top: 0;">⚠️ ${gameState.players[pending.actorId].name} muốn: ${actionDisplay}</h3>`;
                         if (pending.passedPlayers.includes(myId)) {

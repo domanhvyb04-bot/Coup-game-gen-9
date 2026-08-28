@@ -16,11 +16,12 @@ let gameState = {
     turnOrder: [],       
     currentTurnIndex: 0,
     
-    phase: 'ACTION', 
+    phase: 'LOBBY', // 'LOBBY', 'ACTION', 'REACTION', 'BLOCK_REACTION', 'LOSE_CARD', 'END_GAME'
     pendingAction: null,
     announcement: '', 
     loserId: null,    
-    afterDiscard: ''  
+    afterDiscard: '',
+    winner: null
 };
 
 function createDeck() {
@@ -34,6 +35,43 @@ function createDeck() {
     return deck.sort(() => Math.random() - 0.5);
 }
 
+// Hàm kiểm tra xem đã có người thắng cuộc chưa
+function checkWinCondition() {
+    let alivePlayers = Object.values(gameState.players).filter(p => !p.isSpectator && p.isAlive);
+    if (gameState.isStarted && alivePlayers.length === 1) {
+        gameState.phase = 'END_GAME';
+        gameState.winner = alivePlayers[0].name;
+        gameState.announcement = `🏆 TRÒ CHƠI KẾT THÚC! ${gameState.winner.toUpperCase()} LÀ NGƯỜI SỐNG SÓT CUỐI CÙNG! 🏆`;
+        io.emit('update_state', gameState);
+        return true;
+    }
+    return false;
+}
+
+// Hàm kiểm tra xem tất cả mọi người đã bấm "Chơi lại" chưa
+function checkRestartGame() {
+    // Chỉ đếm những người còn đang kết nối
+    let allReady = Object.values(gameState.players).every(p => p.wantsToPlayAgain);
+    if (allReady && Object.keys(gameState.players).length > 0) {
+        gameState.isStarted = false;
+        gameState.phase = 'LOBBY';
+        gameState.deck = createDeck();
+        gameState.winner = null;
+        gameState.announcement = 'Đã sẵn sàng cho ván mới!';
+        
+        // Reset trạng thái từng người chơi (khán giả vẫn giữ nguyên là khán giả)
+        for (let id in gameState.players) {
+            let p = gameState.players[id];
+            p.wantsToPlayAgain = false;
+            if (!p.isSpectator) {
+                p.coins = 2;
+                p.cards = [gameState.deck.pop(), gameState.deck.pop()];
+                p.isAlive = true;
+            }
+        }
+    }
+}
+
 function nextTurn() {
     let nextId;
     let loopCount = 0;
@@ -42,7 +80,7 @@ function nextTurn() {
         nextId = gameState.turnOrder[gameState.currentTurnIndex];
         loopCount++;
         if (loopCount > gameState.turnOrder.length) break; 
-    } while (!gameState.players[nextId] || !gameState.players[nextId].isAlive);
+    } while (!gameState.players[nextId] || !gameState.players[nextId].isAlive || gameState.players[nextId].isSpectator);
     
     gameState.phase = 'ACTION';
     gameState.pendingAction = null;
@@ -113,15 +151,23 @@ function handleChallenge(targetId, challengerId, claimedCard, challengeContext) 
 }
 
 io.on('connection', (socket) => {
-    socket.on('join_game', (playerName) => {
-        if (gameState.isStarted) return socket.emit('error_message', 'Game đã bắt đầu!');
-        if (gameState.deck.length < 2) gameState.deck = createDeck(); 
+    
+    socket.on('join_game', (playerName, requestMode) => {
+        // Ép làm khán giả nếu game đã diễn ra
+        let isSpec = (requestMode === 'spectator') || gameState.isStarted; 
+        
+        let playerCount = Object.values(gameState.players).filter(p => !p.isSpectator).length;
+        if (playerCount >= 20 && !isSpec) return socket.emit('error_message', 'Phòng chơi đã đủ 20 người!');
+        
+        if (gameState.deck.length < 2 && !isSpec) gameState.deck = createDeck(); 
         
         gameState.players[socket.id] = {
             name: playerName || `Người chơi ${Object.keys(gameState.players).length + 1}`,
-            coins: 2,
-            cards: [gameState.deck.pop(), gameState.deck.pop()],
-            isAlive: true
+            isSpectator: isSpec,
+            coins: isSpec ? 0 : 2,
+            cards: isSpec ? [] : [gameState.deck.pop(), gameState.deck.pop()],
+            isAlive: !isSpec,
+            wantsToPlayAgain: false
         };
 
         if (Object.keys(gameState.players).length === 1) gameState.hostId = socket.id;
@@ -129,12 +175,13 @@ io.on('connection', (socket) => {
     });
 
     socket.on('start_game', () => {
-        const playerIds = Object.keys(gameState.players);
+        const playerIds = Object.keys(gameState.players).filter(id => !gameState.players[id].isSpectator);
         if (socket.id === gameState.hostId && playerIds.length >= 2) {
             gameState.isStarted = true;
             gameState.turnOrder = playerIds; 
             gameState.currentTurnIndex = 0;  
             gameState.phase = 'ACTION';
+            gameState.announcement = 'Trò chơi bắt đầu!';
             io.emit('update_state', gameState);
         }
     });
@@ -170,7 +217,7 @@ io.on('connection', (socket) => {
 
     socket.on('react_action', (reactionType, blockRoleClaim) => {
         let pending = gameState.pendingAction;
-        let aliveCount = Object.values(gameState.players).filter(p => p.isAlive).length;
+        let aliveCount = Object.values(gameState.players).filter(p => p.isAlive && !p.isSpectator).length;
 
         if (reactionType === 'pass') {
             if (!pending.passedPlayers.includes(socket.id)) pending.passedPlayers.push(socket.id);
@@ -192,7 +239,7 @@ io.on('connection', (socket) => {
 
     socket.on('block_react_action', (reactionType) => {
         let pending = gameState.pendingAction;
-        let aliveCount = Object.values(gameState.players).filter(p => p.isAlive).length;
+        let aliveCount = Object.values(gameState.players).filter(p => p.isAlive && !p.isSpectator).length;
 
         if (reactionType === 'pass') {
             if (!pending.blockPassedPlayers.includes(socket.id)) pending.blockPassedPlayers.push(socket.id);
@@ -211,18 +258,39 @@ io.on('connection', (socket) => {
         player.cards.splice(cardIndex, 1);
         if (player.cards.length === 0) player.isAlive = false;
         
+        // KIỂM TRA THẮNG THUA SAU KHI VỨT BÀI
+        if (checkWinCondition()) return; 
+
         if (gameState.afterDiscard === 'RESOLVE_ACTION') resolveAction();
         else nextTurn();
+    });
+
+    socket.on('play_again', () => {
+        if (gameState.phase !== 'END_GAME') return;
+        let player = gameState.players[socket.id];
+        if (player) player.wantsToPlayAgain = true;
+
+        checkRestartGame();
+        io.emit('update_state', gameState);
     });
 
     socket.on('disconnect', () => {
         if (gameState.players[socket.id]) {
             delete gameState.players[socket.id];
+            
+            // Xử lý chuyển quyền Host nếu Host out
             if (socket.id === gameState.hostId) {
                 const remaining = Object.keys(gameState.players);
                 if (remaining.length > 0) gameState.hostId = remaining[0]; 
-                else { gameState.isStarted = false; gameState.turnOrder = []; }
+                else { gameState.isStarted = false; gameState.turnOrder = []; gameState.phase = 'LOBBY'; }
             }
+
+            // Nếu người chơi out giữa chừng, check xem game đã kết thúc chưa
+            if (gameState.isStarted && gameState.phase !== 'END_GAME') checkWinCondition();
+            
+            // Check nếu người chơi out lúc đang đợi Play Again
+            if (gameState.phase === 'END_GAME') checkRestartGame();
+
             io.emit('update_state', gameState);
         }
     });
