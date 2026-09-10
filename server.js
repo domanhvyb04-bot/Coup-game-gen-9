@@ -10,13 +10,13 @@ app.use(express.static('public'));
 
 let gameState = {
     players: {},
-    deck: createDeck(),
+    deck: createDeck(3), // Khởi tạo mặc định 3 lá mỗi chất
     hostId: null,
     isStarted: false,
     turnOrder: [],       
     currentTurnIndex: 0,
     
-    phase: 'LOBBY', // 'LOBBY', 'ACTION', 'REACTION', 'BLOCK_REACTION', 'LOSE_CARD', 'END_GAME'
+    phase: 'LOBBY', 
     pendingAction: null,
     announcement: '', 
     loserId: null,    
@@ -24,18 +24,18 @@ let gameState = {
     winner: null
 };
 
-function createDeck() {
+// Hàm tạo bộ bài với số lượng tùy chỉnh (mặc định 3 lá mỗi loại)
+function createDeck(count = 3) {
     const roles = ['Công tước', 'Sát thủ', 'Đội trưởng', 'Đại sứ', 'Nữ tước'];
     let deck = [];
     roles.forEach(role => {
-        for (let i = 0; i < 15; i++) {
+        for (let i = 0; i < count; i++) {
             deck.push(role);
         }
     });
     return deck.sort(() => Math.random() - 0.5);
 }
 
-// Hàm kiểm tra xem đã có người thắng cuộc chưa
 function checkWinCondition() {
     let alivePlayers = Object.values(gameState.players).filter(p => !p.isSpectator && p.isAlive);
     if (gameState.isStarted && alivePlayers.length === 1) {
@@ -48,18 +48,20 @@ function checkWinCondition() {
     return false;
 }
 
-// Hàm kiểm tra xem tất cả mọi người đã bấm "Chơi lại" chưa
 function checkRestartGame() {
-    // Chỉ đếm những người còn đang kết nối
     let allReady = Object.values(gameState.players).every(p => p.wantsToPlayAgain);
     if (allReady && Object.keys(gameState.players).length > 0) {
         gameState.isStarted = false;
         gameState.phase = 'LOBBY';
-        gameState.deck = createDeck();
         gameState.winner = null;
         gameState.announcement = 'Đã sẵn sàng cho ván mới!';
         
-        // Reset trạng thái từng người chơi (khán giả vẫn giữ nguyên là khán giả)
+        let playerIds = Object.keys(gameState.players).filter(id => !gameState.players[id].isSpectator);
+        
+        // Tự động tính toán số lá bài cần thiết cho ván mới (Đảm bảo đủ phát và có dư để đổi)
+        let requiredK = Math.max(3, Math.ceil((playerIds.length * 2 + 5) / 5));
+        gameState.deck = createDeck(requiredK);
+
         for (let id in gameState.players) {
             let p = gameState.players[id];
             p.wantsToPlayAgain = false;
@@ -153,13 +155,19 @@ function handleChallenge(targetId, challengerId, claimedCard, challengeContext) 
 io.on('connection', (socket) => {
     
     socket.on('join_game', (playerName, requestMode) => {
-        // Ép làm khán giả nếu game đã diễn ra
         let isSpec = (requestMode === 'spectator') || gameState.isStarted; 
         
         let playerCount = Object.values(gameState.players).filter(p => !p.isSpectator).length;
-        if (playerCount >= 20 && !isSpec) return socket.emit('error_message', 'Phòng chơi đã đủ 20 người!');
+        if (playerCount >= 50 && !isSpec) return socket.emit('error_message', 'Phòng chơi đã đủ 50 người!');
         
-        if (gameState.deck.length < 2 && !isSpec) gameState.deck = createDeck(); 
+        // CƠ CHẾ TỰ ĐỘNG THÊM BÀI NẾU THIẾU
+        if (!isSpec) {
+            while (gameState.deck.length < 2) {
+                const roles = ['Công tước', 'Sát thủ', 'Đội trưởng', 'Đại sứ', 'Nữ tước'];
+                roles.forEach(r => gameState.deck.push(r));
+                gameState.deck.sort(() => Math.random() - 0.5); // Xáo trộn lại
+            }
+        }
         
         gameState.players[socket.id] = {
             name: playerName || `Người chơi ${Object.keys(gameState.players).length + 1}`,
@@ -258,7 +266,6 @@ io.on('connection', (socket) => {
         player.cards.splice(cardIndex, 1);
         if (player.cards.length === 0) player.isAlive = false;
         
-        // KIỂM TRA THẮNG THUA SAU KHI VỨT BÀI
         if (checkWinCondition()) return; 
 
         if (gameState.afterDiscard === 'RESOLVE_ACTION') resolveAction();
@@ -278,17 +285,13 @@ io.on('connection', (socket) => {
         if (gameState.players[socket.id]) {
             delete gameState.players[socket.id];
             
-            // Xử lý chuyển quyền Host nếu Host out
             if (socket.id === gameState.hostId) {
                 const remaining = Object.keys(gameState.players);
                 if (remaining.length > 0) gameState.hostId = remaining[0]; 
                 else { gameState.isStarted = false; gameState.turnOrder = []; gameState.phase = 'LOBBY'; }
             }
 
-            // Nếu người chơi out giữa chừng, check xem game đã kết thúc chưa
             if (gameState.isStarted && gameState.phase !== 'END_GAME') checkWinCondition();
-            
-            // Check nếu người chơi out lúc đang đợi Play Again
             if (gameState.phase === 'END_GAME') checkRestartGame();
 
             io.emit('update_state', gameState);

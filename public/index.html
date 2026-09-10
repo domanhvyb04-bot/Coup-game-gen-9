@@ -2,12 +2,13 @@
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
-    <title>Coup - Game 20 Người</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Coup - Game 50 Người</title>
     <style>
-        body { background-color: #121212; color: #e0e0e0; font-family: Arial, sans-serif; padding: 20px; text-align: center; }
+        body { background-color: #121212; color: #e0e0e0; font-family: Arial, sans-serif; padding: 15px; text-align: center; margin: 0; }
         .card { display: inline-block; background: #333; border: 2px solid #555; padding: 10px 15px; margin: 5px; border-radius: 8px; font-weight: bold; color: #ffeb3b; cursor: pointer;}
         .card:hover { background: #555; }
-        .player-box { background: #1e1e1e; border: 1px solid #444; padding: 10px; margin: 10px auto; width: 60%; border-radius: 6px; text-align: left; transition: all 0.3s; }
+        .player-box { background: #1e1e1e; border: 1px solid #444; padding: 10px; margin: 10px auto; width: 90%; max-width: 600px; border-radius: 6px; text-align: left; transition: all 0.3s; box-sizing: border-box;}
         
         #game-screen { display: none; }
         input, button, select { padding: 10px; font-size: 16px; border-radius: 5px; border: 1px solid #555; background: #222; color: #fff; }
@@ -15,16 +16,77 @@
         button:hover { filter: brightness(1.1); }
         button:disabled { background: #555 !important; color: #aaa !important; cursor: not-allowed; }
         
+        /* CSS CHO MÀN HÌNH ĐĂNG NHẬP (Tối ưu cho mọi thiết bị) */
+        #login-screen {
+            background: #1e1e1e;
+            padding: 30px 20px;
+            border-radius: 12px;
+            max-width: 450px;
+            margin: 40px auto;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+        }
+        #login-screen input[type="text"] {
+            width: 100%;
+            font-size: 20px;
+            padding: 15px;
+            margin-bottom: 25px;
+            box-sizing: border-box;
+        }
+        .radio-group {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            align-items: flex-start;
+            margin: 0 auto 30px auto;
+            width: max-content;
+        }
+        .radio-group label {
+            font-size: 22px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .radio-group input[type="radio"] {
+            width: 26px;
+            height: 26px;
+            cursor: pointer;
+            accent-color: #4CAF50;
+        }
+        .join-btn {
+            font-size: 22px;
+            padding: 15px 30px;
+            width: 100%;
+            border-radius: 8px;
+        }
+
+        /* BẢNG CHỨC NĂNG LÁ BÀI */
+        .role-table {
+            background: #1a1a1a;
+            border: 1px solid #444;
+            padding: 20px;
+            border-radius: 8px;
+            max-width: 600px;
+            margin: 40px auto;
+            text-align: left;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.5);
+            box-sizing: border-box;
+        }
+        .role-table h3 { color: #ffeb3b; text-align: center; margin-top: 0; font-size: 22px; }
+        .role-table ul { list-style: none; padding: 0; margin: 0; }
+        .role-table li { margin-bottom: 12px; font-size: 16px; padding-bottom: 12px; border-bottom: 1px dashed #333; line-height: 1.5; }
+        .role-table li:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+        .role-name { display: inline-block; width: 105px; font-weight: bold; font-size: 18px; }
+
         .reaction-panel { border-color: #e91e63 !important; background-color: #3e1220 !important; text-align: center; }
         .waiting-panel { border-color: #ff9800 !important; background-color: #3e2700 !important; text-align: center; }
         .announcement-box { border: 2px dashed #f44336; background: #2b0000; padding: 15px; margin-bottom: 15px; text-align: center; font-size: 18px; color: #fff;}
-        .action-btn { display: block; width: 80%; max-width: 300px; margin: 8px auto; padding: 12px; }
+        .action-btn { display: block; width: 90%; max-width: 350px; margin: 10px auto; padding: 15px; font-size: 18px;}
         
-        .target-btn { display: inline-block; padding: 8px 12px; margin: 5px; border: 1px solid #555; border-radius: 5px; background: #333; cursor: pointer; color: #fff; font-weight: bold; }
+        .target-btn { display: inline-block; padding: 10px 15px; margin: 5px; border: 1px solid #555; border-radius: 5px; background: #333; cursor: pointer; color: #fff; font-weight: bold; font-size: 16px;}
         .target-btn.selected { background: #2196F3; border-color: #fff; box-shadow: 0 0 8px #2196F3; }
         .target-btn:hover { background: #444; }
 
-        /* HIỆU ỨNG TỎA SÁNG NGƯỜI CHIẾN THẮNG */
         .glow-winner {
             box-shadow: 0 0 20px 5px #ffeb3b;
             border-color: #ffeb3b !important;
@@ -39,42 +101,54 @@
 </head>
 <body>
 
-    <h1>Trò chơi Coup (Tối đa 20 người)</h1>
+    <h1>Trò chơi Coup (Tối đa 50 người)</h1>
 
     <div id="login-screen">
-        <h3>Nhập tên của bạn để vào bàn chơi:</h3>
+        <h3 style="font-size: 22px; margin-top: 0;">Nhập tên để vào bàn chơi:</h3>
         <input type="text" id="player-name" placeholder="Tên của bạn..." />
         
-        <div style="margin: 15px 0;">
-            <label style="cursor: pointer;"><input type="radio" name="play-mode" value="player" checked> 🎮 Người chơi</label>
-            <label style="margin-left: 20px; cursor: pointer;"><input type="radio" name="play-mode" value="spectator"> 👁️ Quan sát</label>
+        <div class="radio-group">
+            <label><input type="radio" name="play-mode" value="player" checked> 🎮 Người chơi</label>
+            <label><input type="radio" name="play-mode" value="spectator"> 👁️ Quan sát viên</label>
         </div>
         
-        <button onclick="joinGame()">Vào Game</button>
+        <button class="join-btn" onclick="joinGame()">Vào Game</button>
     </div>
 
     <div id="game-screen">
         <h3 id="game-status" style="color: #ff9800;">Trạng thái: Đang chờ phòng...</h3>
         <div id="host-controls" style="display: none; margin-bottom: 20px;">
-            <button id="btn-start" onclick="startGame()">🚀 Bắt đầu Game</button>
+            <button id="btn-start" style="padding: 15px 30px; font-size: 18px;" onclick="startGame()">🚀 Bắt đầu Game</button>
         </div>
 
         <h2>Thông tin của bạn</h2>
-        <div id="my-info" class="player-box">
-            <!-- Sẽ được fill bằng JS (Xử lý khác nhau giữa Khán giả và Người chơi) -->
-        </div>
+        <div id="my-info" class="player-box"></div>
 
-        <div id="announcement-panel" class="announcement-box" style="display: none;"></div>
+        <div id="announcement-panel" class="announcement-box player-box" style="display: none;"></div>
         
-        <!-- BẢNG KẾT THÚC GAME -->
         <div id="end-game-panel" class="player-box glow-winner" style="display: none; text-align: center;"></div>
 
-        <!-- BẢNG HÀNH ĐỘNG/PHẢN ỨNG -->
         <div id="action-panel" class="player-box" style="display: none; border-color: #4CAF50; background-color: #1a331a; text-align: center;"></div>
         <div id="reaction-panel" class="player-box reaction-panel" style="display: none;"></div>
 
         <h2>Danh sách trong phòng (<span id="player-count">0</span> Người chơi)</h2>
         <div id="players-list"></div>
+    </div>
+
+    <!-- BẢNG CHỨC NĂNG CỐ ĐỊNH (Luôn hiển thị ở dưới cùng) -->
+    <div class="role-table">
+        <h3>📜 Bảng Chức Năng Lá Bài</h3>
+        <ul>
+            <li><span class="role-name" style="color: #4CAF50;">Công tước:</span> Thu thuế (+3 xu). <br><small><i>🛡️ Chặn được: Viện trợ.</i></small></li>
+            <li><span class="role-name" style="color: #f44336;">Sát thủ:</span> Trả 3 xu để Ám sát 1 người (mục tiêu mất 1 lá bài).</li>
+            <li><span class="role-name" style="color: #2196F3;">Đội trưởng:</span> Cướp 2 xu từ 1 người. <br><small><i>🛡️ Chặn được: Cướp tiền.</i></small></li>
+            <li><span class="role-name" style="color: #9c27b0;">Đại sứ:</span> Rút 2 lá bài mới, chọn giữ lại và trả về 2 lá. <br><small><i>🛡️ Chặn được: Cướp tiền.</i></small></li>
+            <li><span class="role-name" style="color: #ff9800;">Nữ tước:</span> (Chỉ có tác dụng phòng thủ) <br><small><i>🛡️ Chặn được: Ám sát.</i></small></li>
+        </ul>
+        <hr style="border-color: #444; margin: 20px 0;">
+        <div style="text-align: center; font-size: 16px; color: #ccc;">
+            <strong>Hành động chung:</strong> Lấy 1 xu | Viện trợ (+2 xu) | Đảo chính (-7 xu, loại 1 lá bài)
+        </div>
     </div>
 
     <script src="/socket.io/socket.io.js"></script>
@@ -141,7 +215,6 @@
             const myPlayer = gameState.players[myId];
             if (!myPlayer) return;
 
-            // XỬ LÝ KHUNG "THÔNG TIN CỦA BẠN"
             if (myPlayer.isSpectator) {
                 document.getElementById('my-info').innerHTML = `<p style="font-size:18px;"><strong>Tên:</strong> ${myPlayer.name} <span style="color:#2196F3">(👁️ Đang Quan sát)</span></p>`;
             } else {
@@ -174,7 +247,6 @@
                 reactionPanel.style.display = 'none';
                 endGamePanel.style.display = 'none';
 
-                // ================= PHASE KẾT THÚC TRÒ CHƠI =================
                 if (gameState.phase === 'END_GAME') {
                     endGamePanel.style.display = 'block';
                     let endHtml = `<h2 style="color: #ffeb3b; font-size: 28px;">🏆 NGƯỜI CHIẾN THẮNG: ${gameState.winner} 🏆</h2>`;
@@ -189,7 +261,6 @@
                     }
                     endGamePanel.innerHTML = endHtml;
                 }
-                // ================= PHASE CHỌN BÀI ĐỂ BỎ =================
                 else if (gameState.phase === 'LOSE_CARD') {
                     if (myId === gameState.loserId) {
                         actionPanel.style.display = 'block';
@@ -206,7 +277,6 @@
                         reactionPanel.innerHTML = `<h3 style="color: #ff9800;">Đang chờ ${gameState.players[gameState.loserId].name} chọn bài để vứt...</h3>`;
                     }
                 }
-                // ================= PHASE ACTION =================
                 else if (gameState.phase === 'ACTION') {
                     if (myId === currentTurnId && myPlayer.isAlive && !myPlayer.isSpectator) {
                         actionPanel.className = 'player-box'; 
@@ -224,10 +294,10 @@
                         
                         let targetSection = hasTargets ? `
                             <div style="background: #112211; padding: 15px; border-radius: 5px; margin-bottom: 20px; border: 1px solid #4CAF50;">
-                                <div style="margin-bottom: 10px; font-size: 15px; color: #ffeb3b;">👉 BƯỚC 1: Bấm chọn 1 người làm mục tiêu (Nếu hành động yêu cầu)</div>
+                                <div style="margin-bottom: 10px; font-size: 16px; color: #ffeb3b;">👉 BƯỚC 1: Bấm chọn 1 người làm mục tiêu (Nếu hành động yêu cầu)</div>
                                 <div id="target-list">${targetHtml}</div>
                             </div>
-                            <div style="margin-bottom: 10px; font-size: 15px; color: #ffeb3b;">👉 BƯỚC 2: Bấm chọn Hành động</div>
+                            <div style="margin-bottom: 10px; font-size: 16px; color: #ffeb3b;">👉 BƯỚC 2: Bấm chọn Hành động</div>
                         ` : '';
 
                         let html = `<h3 style="color: #4CAF50; margin-top: 0;">🎯 Đang đến lượt của bạn!</h3> ${targetSection}`;
@@ -251,13 +321,12 @@
                         actionPanel.innerHTML = html;
                     }
                 } 
-                // ================= PHASE REACTION =================
                 else if (gameState.phase === 'REACTION') {
                     let pending = gameState.pendingAction;
                     if (myId === pending.actorId) {
                         actionPanel.style.display = 'block';
                         actionPanel.className = 'player-box waiting-panel';
-                        actionPanel.innerHTML = `<h3 style="color: #ffeb3b;">⏳ Đang chờ phản hồi... (${pending.passedPlayers.length} / ${aliveCount - 1} người đã Tin tưởng)</h3>`;
+                        actionPanel.innerHTML = `<h3 style="color: #ffeb3b;">⏳ Đang chờ phản hồi... (${pending.passedPlayers.length} / ${aliveCount - 1} người đã Bỏ qua)</h3>`;
                     } 
                     else if (myPlayer && myPlayer.isAlive && !myPlayer.isSpectator) {
                         reactionPanel.style.display = 'block';
@@ -266,23 +335,22 @@
                         
                         let html = `<h3 style="color: #ff9800; margin-top: 0;">⚠️ ${gameState.players[pending.actorId].name} muốn: ${actionDisplay}</h3>`;
                         if (pending.passedPlayers.includes(myId)) {
-                            html += `<p style="color: #4CAF50;">✅ Bạn đã Bỏ qua. Đang chờ người khác...</p>`;
+                            html += `<p style="color: #4CAF50; font-size: 18px;">✅ Bạn đã Bỏ qua. Đang chờ người khác...</p>`;
                         } else {
-                            html += `<button onclick="reactAction('pass')" style="background-color: #9e9e9e; color: #000;">Bỏ qua</button>`;
+                            html += `<button class="action-btn" onclick="reactAction('pass')" style="background-color: #9e9e9e; color: #000;">Bỏ qua</button>`;
                             if (pending.canBlock) {
                                 pending.blockRoles.forEach(role => {
                                     let btnStyle = !myPlayer.cards.includes(role) ? "background-color: #f1c40f; color: #000;" : "background-color: #2196F3;";
-                                    html += `<button onclick="reactAction('block', '${role}')" style="${btnStyle}">Chặn bằng ${role}</button>`;
+                                    html += `<button class="action-btn" onclick="reactAction('block', '${role}')" style="${btnStyle}">Chặn bằng ${role}</button>`;
                                 });
                             }
                             if (pending.claimedCard) {
-                                html += `<button onclick="reactAction('challenge')" style="background-color: #f44336;">Nghi ngờ (Bắt lỗi)</button>`;
+                                html += `<button class="action-btn" onclick="reactAction('challenge')" style="background-color: #f44336;">Nghi ngờ (Bắt lỗi)</button>`;
                             }
                         }
                         reactionPanel.innerHTML = html;
                     }
                 }
-                // ================= PHASE BLOCK_REACTION =================
                 else if (gameState.phase === 'BLOCK_REACTION') {
                     let pending = gameState.pendingAction;
                     if (myId === pending.blockerId) {
@@ -294,10 +362,10 @@
                         let html = `<h3 style="color: #ff9800; margin-top: 0;">⚠️ ${gameState.players[pending.blockerId].name} CHẶN bằng ${pending.blockClaimedCard}</h3>`;
                         
                         if (pending.blockPassedPlayers.includes(myId)) {
-                            html += `<p style="color: #4CAF50;">✅ Bạn đã đồng ý cho họ chặn.</p>`;
+                            html += `<p style="color: #4CAF50; font-size: 18px;">✅ Bạn đã đồng ý cho họ chặn.</p>`;
                         } else {
-                            html += `<button onclick="blockReactAction('pass')" style="background-color: #9e9e9e; color: #000;">Bỏ qua</button>`;
-                            html += `<button onclick="blockReactAction('challenge')" style="background-color: #f44336;">Nghi ngờ họ nói dối!</button>`;
+                            html += `<button class="action-btn" onclick="blockReactAction('pass')" style="background-color: #9e9e9e; color: #000;">Bỏ qua</button>`;
+                            html += `<button class="action-btn" onclick="blockReactAction('challenge')" style="background-color: #f44336;">Nghi ngờ họ nói dối!</button>`;
                         }
                         reactionPanel.innerHTML = html;
                     }
@@ -321,13 +389,11 @@
                 }
             }
 
-            // VẼ DANH SÁCH MỌI NGƯỜI
             for (let id in gameState.players) {
                 let p = gameState.players[id];
                 let pDiv = document.createElement('div');
                 pDiv.className = 'player-box';
                 
-                // Hiệu ứng hào quang cho người thắng
                 if (gameState.phase === 'END_GAME' && p.name === gameState.winner) {
                     pDiv.classList.add('glow-winner');
                 }
@@ -345,7 +411,6 @@
                     if (turnBadge) pDiv.style.borderColor = '#4CAF50'; 
                     if (!p.isAlive) pDiv.style.opacity = '0.5';
 
-                    // Tiết lộ bài nếu game kết thúc hoặc người đó đã chết
                     let cardDisplay = (gameState.phase === 'END_GAME' || !p.isAlive) ? 
                         `🃏 Lá bài: ${p.cards.join(', ') || 'Không còn'}` : 
                         `🃏 Số lá bài: ${p.cards.length}`;
